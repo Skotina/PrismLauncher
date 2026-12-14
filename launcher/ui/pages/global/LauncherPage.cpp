@@ -41,6 +41,7 @@
 
 #include <QDir>
 #include <QFileDialog>
+#include <QLocale>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QTextCharFormat>
@@ -50,6 +51,7 @@
 #include "BuildConfig.h"
 #include "DesktopServices.h"
 #include "Json.h"
+#include "ResourceCache.h"
 #include "settings/SettingsObject.h"
 #include "ui/themes/ITheme.h"
 #include "ui/themes/ThemeManager.h"
@@ -224,6 +226,46 @@ void LauncherPage::on_metadataEnableBtn_clicked()
     ui->metadataWarningLabel->setHidden(ui->metadataEnableBtn->isChecked());
 }
 
+void LauncherPage::updateCacheInfo()
+{
+    const int count = ResourceCache::fileCount();
+    const qint64 size = ResourceCache::totalSize();
+
+    if (count == 0) {
+        ui->cacheInfoLabel->setText(tr("Cache: empty"));
+        ui->clearCacheButton->setEnabled(false);
+        return;
+    }
+
+    ui->cacheInfoLabel->setText(tr("Cache: %n file(s), %1", nullptr, count).arg(QLocale().formattedDataSize(size)));
+    ui->clearCacheButton->setEnabled(true);
+}
+
+void LauncherPage::on_clearCacheButton_clicked()
+{
+    const int count = ResourceCache::fileCount();
+    const qint64 size = ResourceCache::totalSize();
+    if (count == 0) {
+        updateCacheInfo();
+        return;
+    }
+
+    const auto answer =
+        QMessageBox::question(this, tr("Clear cache?"),
+                              tr("Delete %n cached file(s) (%1)?\n\nThey will be downloaded again the next time they are needed.", nullptr, count)
+                                  .arg(QLocale().formattedDataSize(size)),
+                              QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer != QMessageBox::Yes) {
+        return;
+    }
+
+    if (!ResourceCache::clear()) {
+        QMessageBox::warning(this, tr("Error"), tr("Failed to completely clear the download cache."));
+    }
+
+    updateCacheInfo();
+}
+
 void LauncherPage::applySettings()
 {
     auto* s = APPLICATION->settings();
@@ -295,6 +337,7 @@ void LauncherPage::applySettings()
     s->set("ShowModIncompat", ui->showModIncompatCheckBox->isChecked());
     s->set("SkipModpackUpdatePrompt", !ui->modpackUpdatePromptBtn->isChecked());
     s->set("DownloadGameFilesDuringInstanceCreation", ui->downloadGameFilesBtn->isChecked());
+    s->set("CacheDownloads", ui->cacheDownloadsCheckBox->isChecked());
 
     switch (ui->modUpdateChannelComboBox->currentIndex()) {
         case 1:
@@ -366,6 +409,8 @@ void LauncherPage::loadSettings()
     ui->showModIncompatCheckBox->setChecked(s->get("ShowModIncompat").toBool());
     ui->modpackUpdatePromptBtn->setChecked(!s->get("SkipModpackUpdatePrompt").toBool());
     ui->downloadGameFilesBtn->setChecked(s->get("DownloadGameFilesDuringInstanceCreation").toBool());
+    ui->cacheDownloadsCheckBox->setChecked(s->get("CacheDownloads").toBool());
+    updateCacheInfo();
 
     const auto releaseTypesSetting = Json::toStringList(s->get("ModUpdateReleaseTypes").toString());
     if (releaseTypesSetting.size() == 1 && releaseTypesSetting.contains("release", Qt::CaseInsensitive)) {

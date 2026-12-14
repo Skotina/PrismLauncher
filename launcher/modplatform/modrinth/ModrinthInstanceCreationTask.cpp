@@ -18,6 +18,7 @@
 #include "net/ApiRequest.h"
 #include "net/NetJob.h"
 
+#include "ResourceCache.h"
 #include "modplatform/ModIndex.h"
 #include "settings/INISettingsObject.h"
 
@@ -243,6 +244,7 @@ void ModrinthCreationTask::createInstance()
     m_newInstance->saveNow();
 
     auto downloadMods = makeShared<NetJob>(tr("Mod Download Modrinth"), APPLICATION->network());
+    bool addedDownloads = false;
 
     auto rootModpackPath = FS::PathCombine(m_stagingPath, m_rootPath);
     auto rootModpackUrl = QUrl::fromLocalFile(rootModpackPath);
@@ -276,18 +278,32 @@ void ModrinthCreationTask::createInstance()
                                         .loader = preferredLoader,
                                         .dependentOn = !m_managedId.isEmpty() ? m_managedVersionId : "" };
 
+        const QString hashType = ResourceCache::algorithmName(file.hashAlgorithm);
+        const QString hash = QString::fromLatin1(file.hash.toHex());
+
         QUrl downloadUrl = file.downloads.dequeue();
+        if (ResourceCache::tryRestore(downloadUrl.toString(), filePath, hashType, hash)) {
+            continue;
+        }
+
         auto dl = Net::ApiRequest::makeFile(downloadUrl, filePath, Net::Request::Option::NoOptions, meta);
         dl->addValidator(new Net::ChecksumValidator(file.hashAlgorithm, file.hash));
+        connect(dl.get(), &Task::succeeded, dl.get(), [downloadUrl, filePath, hashType, hash] {
+            ResourceCache::storeDownloaded(downloadUrl.toString(), filePath, hashType, hash);
+        });
         downloadMods->addNetAction(dl);
+        addedDownloads = true;
         if (!file.downloads.empty()) {
             // FIXME: This really needs to be put into a ConcurrentTask of
             // MultipleOptionsTask's , once those exist :)
             auto param = dl.toWeakRef();
-            connect(dl.get(), &Task::failed, dl.get(), [&file, filePath, param, downloadMods, meta] {
+            connect(dl.get(), &Task::failed, dl.get(), [&file, filePath, param, downloadMods, meta, hashType, hash] {
                 QUrl fallbackUrl = file.downloads.dequeue();
                 auto ndl = Net::ApiRequest::makeFile(fallbackUrl, filePath, Net::Request::Option::NoOptions, meta);
                 ndl->addValidator(new Net::ChecksumValidator(file.hashAlgorithm, file.hash));
+                connect(ndl.get(), &Task::succeeded, ndl.get(), [fallbackUrl, filePath, hashType, hash] {
+                    ResourceCache::storeDownloaded(fallbackUrl.toString(), filePath, hashType, hash);
+                });
                 downloadMods->addNetAction(ndl);
                 if (auto shared = param.lock()) {
                     shared->succeeded();
@@ -308,6 +324,13 @@ void ModrinthCreationTask::createInstance()
     setStatus(tr("Downloading mods..."));
     m_task = downloadMods;
     setAbortable(true);
+
+    if (!addedDownloads) {
+        // Every file was restored from the cache, so there is nothing to download.
+        ensureMetaLoop();
+        return;
+    }
+
     downloadMods->start();
 }
 

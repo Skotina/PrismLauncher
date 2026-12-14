@@ -67,6 +67,7 @@
 #include "minecraft/World.h"
 #include "minecraft/mod/tasks/LocalResourceParse.h"
 #include "net/ApiRequest.h"
+#include "ResourceCache.h"
 #include "ui/dialogs/UntrustedModsDialog.h"
 #include "ui/pages/modplatform/OptionalModDialog.h"
 
@@ -618,6 +619,7 @@ void FlameCreationTask::setupDownloadJob()
 {
     m_filesJob.reset(new NetJob(tr("Mod Download Flame"), APPLICATION->network()));
     auto results = m_modIdResolver->getResults().files;
+    bool addedDownloads = false;
 
     for (const auto& result : results) {
         auto fileName = result.version.fileName;
@@ -638,9 +640,22 @@ void FlameCreationTask::setupDownloadJob()
         }
 
         if (!result.version.downloadUrl.isEmpty()) {
-            qDebug() << "Will download" << result.version.downloadUrl << "to" << *path;
-            auto dl = Net::ApiRequest::makeFile(result.version.downloadUrl, *path);
+            const QString downloadUrl = result.version.downloadUrl;
+            const QString destinationPath = *path;
+            const QString hashType = result.version.hashType;
+            const QString hash = result.version.hash;
+
+            if (ResourceCache::tryRestore(downloadUrl, destinationPath, hashType, hash)) {
+                continue;
+            }
+
+            qDebug() << "Will download" << downloadUrl << "to" << destinationPath;
+            auto dl = Net::ApiRequest::makeFile(downloadUrl, destinationPath);
+            connect(dl.get(), &Task::succeeded, dl.get(), [downloadUrl, destinationPath, hashType, hash] {
+                ResourceCache::storeDownloaded(downloadUrl, destinationPath, hashType, hash);
+            });
             m_filesJob->addNetAction(dl);
+            addedDownloads = true;
         }
     }
 
@@ -659,6 +674,14 @@ void FlameCreationTask::setupDownloadJob()
     connect(m_filesJob.get(), &NetJob::stepProgress, this, &FlameCreationTask::propagateStepProgress);
 
     setStatus(tr("Downloading mods..."));
+
+    if (!addedDownloads) {
+        // Every file was restored from the cache, so there is nothing to download.
+        m_filesJob.reset();
+        validateOtherResources();
+        return;
+    }
+
     m_filesJob->start();
 }
 

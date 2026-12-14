@@ -66,6 +66,7 @@ class LauncherPage : public QWidget, public BasePage {
    private:
     void applySettings();
     void loadSettings();
+    void updateCacheInfo();
     bool confirmInstanceDirPath(const QString& rawDir, const QString& cookedDir);
 
    private slots:
@@ -79,6 +80,7 @@ class LauncherPage : public QWidget, public BasePage {
     void on_templateDirBrowseBtn_clicked();
     void on_skinsDirBrowseBtn_clicked();
     void on_metadataEnableBtn_clicked();
+    void on_clearCacheButton_clicked();
 
    private:
     Ui::LauncherPage* ui;

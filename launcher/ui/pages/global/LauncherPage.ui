@@ -528,6 +528,50 @@
            </widget>
           </item>
           <item>
+           <widget class="QCheckBox" name="cacheDownloadsCheckBox">
+            <property name="toolTip">
+             <string>Keep a copy of every downloaded mod, resource pack, shader pack and data pack in the launcher's cache folder, so that installing the same file again (in this or another instance) does not require downloading it again. The cache is not cleaned up automatically.</string>
+            </property>
+            <property name="text">
+             <string>Cache downloaded mods and resources</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <layout class="QHBoxLayout" name="cacheButtonsLayout">
+            <item>
+             <widget class="QLabel" name="cacheInfoLabel">
+              <property name="text">
+               <string>Cache: empty</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="clearCacheButton">
+              <property name="toolTip">
+               <string>Delete all files kept in the download cache.</string>
+              </property>
+              <property name="text">
+               <string>Clear cache</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="cacheButtonsSpacer">
+              <property name="orientation">
+               <enum>Qt::Orientation::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>40</width>
+                <height>20</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </item>
+          <item>
            <layout class="QHBoxLayout" name="modUpdateChannelLayout">
             <item>
              <widget class="QLabel" name="modUpdateChannelLabel">

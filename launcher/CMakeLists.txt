@@ -50,6 +50,10 @@ set(CORE_SOURCES
     ResourceDownloadTask.h
     ResourceDownloadTask.cpp
 
+    # Cache of downloaded resources
+    ResourceCache.h
+    ResourceCache.cpp
+
     # Use tracking separate from memory management
     Usable.h
 

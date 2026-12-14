@@ -51,6 +51,9 @@ class ResourceDownloadTask : public SequentialTask {
     NetJob::Ptr m_filesNetJob;
     LocalResourceUpdateTask::Ptr m_update_task;
 
+    /*! Path to the cached copy of this resource, or an empty string if caching is disabled. */
+    QString m_cachePath;
+
     void downloadProgressChanged(qint64 current, qint64 total);
     void downloadFailed(QString reason);
     void downloadSucceeded();
